@@ -78,7 +78,7 @@ function abrirGuia(ancora) {
 }
 
 ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (!msg || msg.type !== 'brasa:update') return;
+  if (!DEF.validaMsg(msg, sender, 'brasa:update')) return;
   const run = msg.cmd === 'check' ? procurar() : msg.cmd === 'check-soft' ? procurarSeVelho() : msg.cmd === 'apply' ? aplicar() : msg.cmd === 'guide' ? abrirGuia(msg.data)
     : msg.cmd === 'diag' ? tipoInstalacao().then((instalacao) => ({ instalacao }))
     : Promise.resolve({});
@@ -112,7 +112,7 @@ async function salvarArquivos(itens) {
   return { ok: true, ids, lento: true };
 }
 ext.runtime.onMessage.addListener((msg, sender, responder) => {
-  if (!msg || msg.type !== 'brasa:baixar' || !sender || !sender.tab) return;
+  if (!DEF.validaMsg(msg, sender, 'brasa:baixar')) return;
   if (msg.cmd === 'arquivos') { salvarArquivos(msg.itens).then(responder, (e) => responder({ ok: false, erro: String(e) })); return true; }
 });
 

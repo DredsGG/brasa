@@ -2,6 +2,12 @@
 // Frases curtas, do ponto de vista de quem usa. Aparece uma vez, na primeira abertura depois da atualização.
 globalThis.BRASA_NOVIDADES = {
   pt: {
+    '1.0.5': [
+      "Mais segurança por dentro: a Brasa passou a conferir de onde vem e como é cada mensagem interna antes de agir, e ignora o que não for dela. Nada muda no que você vê e usa; é só uma trava a mais, principalmente para o guarda-foguinho e o baixar vídeos.",
+    ],
+    '1.0.4': [
+      "Guarda-foguinho mais firme com a janela minimizada: quando uma conversa trava, a Brasa para ela antes de escrever, recarrega a página e tenta de novo com a janela à frente por instantes, em vez de deixar as seguintes falharem com \"outra rodada em andamento\".",
+    ],
     '1.0.3': [
       "Guarda-foguinho consertado: a Brasa não conseguia escrever na caixa de mensagem do TikTok e por isso nada era enviado, nem no \"Mandar agora\" nem no horário. Agora ela escreve do jeito que a caixa aceita, e se algo falhar o Registro mostra o motivo com detalhes.",
       "Com o vídeo aberto pelo Explorar, por um perfil ou pela busca (o quadro com o X no canto), o Auto agora continua quando você troca de aba: o vídeo segue tocando, passa para o próximo, e o Curtir/Seguir sozinho, se estiver ligado, vai junto. Chave \"Continuar com a aba em segundo plano\", ligada.",
@@ -73,6 +79,12 @@ globalThis.BRASA_NOVIDADES = {
     ],
   },
   en: {
+    '1.0.5': [
+      "Safer inside: Brasa now checks where each internal message comes from and what it looks like before acting, and ignores anything that isn't its own. Nothing changes in what you see or use; it's an extra lock, mainly for the streak keeper and video download.",
+    ],
+    '1.0.4': [
+      "Streak keeper steadier with the window minimized: when a chat gets stuck, Brasa stops it before typing, reloads the page and tries again with the window in front for a moment, instead of letting the next chats fail with \"another round running\".",
+    ],
     '1.0.3': [
       "Streak keeper fixed: Brasa could not type into TikTok's message box, so nothing was sent, neither with \"Send now\" nor on schedule. Now it types the way the box accepts, and if something fails the Log shows the reason in detail.",
       "With a video opened from Explore, a profile or search (the panel with the X in the corner), Auto now keeps going when you switch tabs: the video keeps playing, moves on to the next one, and auto Like/Follow, if on, goes along. Switch \"Keep going with the tab in the background\", on.",
@@ -144,6 +156,12 @@ globalThis.BRASA_NOVIDADES = {
     ],
   },
   es: {
+    '1.0.5': [
+      "Más seguridad por dentro: Brasa ahora comprueba de dónde viene y cómo es cada mensaje interno antes de actuar, e ignora lo que no sea suyo. No cambia nada de lo que ves y usas; es un cerrojo más, sobre todo para el guardián de rachas y la descarga de vídeos.",
+    ],
+    '1.0.4': [
+      "Guardián de rachas más firme con la ventana minimizada: cuando un chat se traba, Brasa lo detiene antes de escribir, recarga la página y lo intenta de nuevo con la ventana al frente un momento, en vez de dejar que los siguientes fallen con \"otra ronda en curso\".",
+    ],
     '1.0.3': [
       "Guardián de rachas arreglado: Brasa no lograba escribir en la caja de mensajes de TikTok y por eso no se enviaba nada, ni con \"Enviar ahora\" ni en el horario. Ahora escribe como la caja lo acepta, y si algo falla el Registro muestra el motivo con detalle.",
       "Con un video abierto desde Explorar, un perfil o la búsqueda (el panel con la X en la esquina), Auto ahora sigue cuando cambias de pestaña: el video sigue sonando, pasa al siguiente, y el Me gusta/Seguir automático, si está activado, va junto. Interruptor \"Seguir con la pestaña en segundo plano\", activado.",

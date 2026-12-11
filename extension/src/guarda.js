@@ -150,7 +150,12 @@
   const BRASA = globalThis.BRASA;
   if (!BRASA || BRASA.dead) return;
   const ehMensagens = () => location.pathname.startsWith('/messages');
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // janela minimizada: o navegador segura os timers da página (medido no Edge 148, ferramentas/medir-timers-escondido.mjs: 1 s
+  // logo de cara e até 56 s depois de uns 6 min escondida). Uma mensagem que chega de fora acorda a página, então a espera também
+  // termina no "tique" que o fundo manda a cada segundo enquanto espera a conversa
+  const esperas = new Set();
+  const tique = () => { const a = Date.now(); for (const e of esperas) if (a >= e.ate) { esperas.delete(e); clearTimeout(e.t); e.r(); } };
+  const wait = (ms) => new Promise((r) => { const e = { ate: Date.now() + ms, r }; e.t = setTimeout(() => { esperas.delete(e); r(); }, ms); esperas.add(e); });
   async function ate(fn, ms, passo) { const fim = Date.now() + ms; while (Date.now() < fim) { let v = null; try { v = fn(); } catch (_) {} if (v) return v; await wait(passo || 150); } return null; }
   const SEL = {
     lista: '[data-e2e="dm-new-conversation-list"]', item: '[data-e2e="dm-new-conversation-item"]', apelido: '[data-e2e="dm-new-conversation-nickname"]',
@@ -287,9 +292,13 @@
   const cabecalho = () => { const h = document.querySelector('[data-e2e="dm-new-chat-nickname"]') || document.querySelector('[data-e2e="dm-new-conversation-header"] [class*="--PNickname"]'); return h ? norm(h.textContent) : null; };
 
   // ── o executor: uma conversa por ordem do fundo ──
-  let passo = '';
+  // Registro do André, 2026-11-17: numa rodada escondida a 2ª conversa passou dos 150 s ("a página não respondeu") e a página
+  // continuou nela, então as seguintes deram "outra rodada em andamento". O ping conta a etapa e há quanto tempo; o fundo manda
+  // "cancelar" quando desiste, e a conversa para antes de digitar ou de enviar
+  let passo = '', desde = 0, cancelado = false;
+  const parou = () => (cancelado ? { res: 'falhou', motivo: 'semResposta', det: `cancelada em ${passo}` } : null);
   async function processar({ conv, frase, ensaio }) {
-    passo = 'inicio';
+    passo = 'inicio'; desde = Date.now(); cancelado = false;
     if (!BRASA.ativo() || !BRASA.S.guarda) return { res: 'falhou', motivo: 'pausada' };
     if (!(((await ext.storage.local.get(K.fogMarcadas))[K.fogMarcadas] || {})[conv])) return { res: 'falhou', motivo: 'naoMarcada' }; // nunca escreve em conversa não marcada
     if (!ehMensagens()) return { res: 'falhou', motivo: 'foraDeMensagens' };
@@ -329,13 +338,17 @@
     const sel = document.querySelector(`${SEL.item}[aria-selected="true"]`);
     if (!sel || convDoItem(sel) !== conv || (apelido && cabecalho() != null && cabecalho() !== apelido)) return { res: 'falhou', motivo: 'conversaErrada' };
     // rascunho da pessoa no editor: tenta apagar; se não der, NÃO manda (nunca envia texto que não é a frase)
+    if (parou()) return parou();
     if (textoEditor() && !(await limparEditor())) return { res: 'falhou', motivo: 'rascunho' };
+    if (parou()) return parou();
     passo = 'digitar'; const es = await escrever(frase);
     if (!es.ok) { await limparEditor(); return { res: 'falhou', motivo: 'naoDigitou', oculta: document.hidden, det: es.det }; }
     if (norm(textoEditor()) !== norm(frase)) { const n = (textoEditor() || '').length; await limparEditor(); return { res: 'falhou', motivo: 'naoDigitou', oculta: document.hidden, det: `${es.det} difere${n}/${frase.length} ${vis()}` }; }
     if (ensaio) { const limpo = await limparEditor(); return { res: 'ensaio', motivo: limpo ? 'ok' : 'naoLimpou', det: es.det + ' ' + vis() }; }
+    if (parou()) { await limparEditor(); return parou(); }
     passo = 'enviar'; const antes = new Set(document.querySelectorAll(`${SEL.msgs} ${SEL.chat}`));
     const btn = await ate(() => document.querySelector(SEL.enviar), 3000, 100);
+    if (parou()) { await limparEditor(); return parou(); }
     // o botão de enviar do TikTok é um <svg> (Registro do André, 2026-11-16: "btn.click is not a function"): svg não tem .click(),
     // então o clique vai como evento (o React do site ouve o "click" que sobe). Um clique só: nada de repetir
     if (btn) { if (typeof btn.click === 'function') btn.click(); else btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, button: 0 })); }
@@ -349,8 +362,10 @@
   }
   let ocupado = false;
   const onMsg = (m, sender, responder) => {
-    if (!m || m.type !== 'brasa:guarda-cmd' || !sender || sender.id !== ext.runtime.id || BRASA.dead) return;
-    if (m.cmd === 'ping') { responder({ ok: true, mensagens: ehMensagens(), lista: !!document.querySelector(SEL.item), visivel: document.visibilityState, ocupado }); return; }
+    if (!DEF.validaMsg(m, sender, 'brasa:guarda-cmd') || BRASA.dead) return;
+    if (m.cmd === 'ping') { responder({ ok: true, mensagens: ehMensagens(), lista: !!document.querySelector(SEL.item), visivel: document.visibilityState, ocupado, passo: ocupado ? passo : '', ha: ocupado ? Date.now() - desde : 0 }); return; }
+    if (m.cmd === 'tique') { tique(); responder({ ok: true }); return; }
+    if (m.cmd === 'cancelar') { if (ocupado) cancelado = true; responder({ ok: true, ocupado, passo: ocupado ? passo : '', ha: ocupado ? Date.now() - desde : 0, oculta: document.hidden }); return; }
     if (m.cmd === 'conversa') {
       if (ocupado) { responder({ res: 'falhou', motivo: 'ocupado' }); return; }
       ocupado = true;

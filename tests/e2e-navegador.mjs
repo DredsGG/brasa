@@ -27,7 +27,8 @@ await p.click('#grade a'); // clique de verdade, como abrir o vídeo de um perfi
 await until(() => p.evaluate(() => !!document.querySelector('[data-e2e="browse-video"]')));
 const id0 = (await mk(p)).nav.id;
 check('abriu o vídeo no quadro (URL do vídeo)', /\/@criador1\/video\//.test(p.url()) && !!id0, p.url());
-const b0 = await until(() => bloco(p), 5000);
+// o item Baixar entra pelo setInterval de 800 ms da extensao: espera o bloco COMPLETO, nao o primeiro instante em que ele existe
+const b0 = await until(async () => { const x = await bloco(p); return x && ['baixar','auto','curtir','seguir'].every((k) => x.itens.includes(k)) ? x : null; }, 5000) || await bloco(p);
 check('bloco da Brasa no quadro: Baixar e Auto, logo acima das setas do quadro', !!b0 && b0.visivel && b0.acimaDasSetas && b0.dentroDoQuadro && b0.itens.includes('baixar') && b0.itens.includes('auto') && b0.itens.includes('curtir') && b0.itens.includes('seguir'), b0);
 await p.screenshot({ path: path.join(SHOT, 'navegador-bloco.png') });
 
@@ -46,7 +47,7 @@ const fundoDe = (p) => p.evaluate(() => document.documentElement.getAttribute('d
 check('v1.0.3: Auto no quadro liga o segundo plano (a página continua "visível" para o site)', (await until(async () => (await fundoDe(p)) === '1', 4000, 150)) && (await p.evaluate(() => document.hidden === false && document.visibilityState === 'visible')), await fundoDe(p));
 // relato do André (print): o próximo era um carrossel de fotos (/photo/) e a Brasa sumia (só o Baixar) e não passava
 check('o próximo é um carrossel de fotos (URL /photo/)', passou && passou.foto && /\/photo\//.test(p.url()), p.url());
-const bf = await until(() => bloco(p), 4000);
+const bf = await until(async () => { const x = await bloco(p); return x && ['baixar', 'auto', 'curtir', 'seguir'].every((k) => x.itens.includes(k)) ? x : null; }, 4000) || await bloco(p);
 check('no carrossel do quadro o bloco continua inteiro (Baixar, Auto, Curtir, Seguir)', !!bf && ['baixar', 'auto', 'curtir', 'seguir'].every((x) => bf.itens.includes(x)) && bf.visivel, bf);
 const passouFoto = await until(async () => { const m = await mk(p); return m.nav.proximos >= 2 ? m.nav : null; }, 12000, 200);
 const mostr = passouFoto ? passouFoto.mostrados : [], iF = mostr.findIndex((x) => x.foto), msFoto = iF >= 0 && mostr[iF + 1] ? mostr[iF + 1].t - mostr[iF].t : null;
