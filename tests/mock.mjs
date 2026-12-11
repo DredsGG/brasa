@@ -316,9 +316,10 @@ ${q.get('banner') === '1' ? '<div class="css-9x-7937d88b--DivLiveFloatWrapper e1
 }
 
 // Liga o mock no contexto: tiktok.com (HTML, API, mídia) e o GitHub (Releases). Devolve o estado mutável (st.gh = release falsa).
-export async function rotas(ctx) {
+// opcoes.persistirEnvios: o servidor simulado lembra as mensagens enviadas (como o TikTok de verdade) e as devolve quando a página recarrega
+export async function rotas(ctx, opcoes = {}) {
   // curtidos (ids) e seguindo (uniqueIds): o que a resposta da API diz (digged / author.relation), como com conta
-  const st = { gh: null, ghHits: 0, api: [], ev: [], atrasoDm: 0, curtidos: new Set(), seguindo: new Set() };
+  const st = { enviados: {}, gh: null, ghHits: 0, api: [], ev: [], atrasoDm: 0, curtidos: new Set(), seguindo: new Set() };
   await ctx.route('https://www.tiktok.com/**', async (route) => {
     const u = new URL(route.request().url());
     if (u.pathname.startsWith('/media/')) {
@@ -338,10 +339,10 @@ export async function rotas(ctx) {
       if (body) return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify(body) });
       return route.fulfill({ status: 200, contentType: 'application/json', body: '{"statusCode":0}' });
     }
-    if (u.pathname === '/__mock/ev') { try { st.ev.push(Object.assign({ em: Date.now() }, JSON.parse(route.request().postData() || '{}'))); } catch (_) {} return route.fulfill({ status: 204, body: '' }); }
+    if (u.pathname === '/__mock/ev') { try { const o = JSON.parse(route.request().postData() || '{}'); st.ev.push(Object.assign({ em: Date.now() }, o)); if (opcoes.persistirEnvios && o.t === 'enviou') (st.enviados[o.conv] = st.enviados[o.conv] || []).push(o.texto); } catch (_) {} return route.fulfill({ status: 204, body: '' }); }
     if (u.pathname.startsWith('/messages')) {
       if (st.atrasoDm > 0) { const ms = st.atrasoDm; st.atrasoDm = 0; await new Promise((r) => setTimeout(r, ms)); } // página que demora (aba "congelada")
-      return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: dmHtml(u.searchParams) });
+      return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: dmHtml(u.searchParams, st.enviados) });
     }
     if (u.pathname === '/favicon.ico') return route.fulfill({ status: 404, body: '' });
     return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: tiktokHtml(u.searchParams, u.pathname) });

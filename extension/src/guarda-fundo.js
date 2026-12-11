@@ -2,7 +2,8 @@
 // Quando: alarme no horário principal (19:00) e no de reserva (22:00), conferência a cada 15 min (cobre o PC que acordou depois do
 // horário e o alarme atrasado) e 1 min depois de o navegador abrir. Os alarmes são recriados a cada partida do service worker.
 // Como: abre tiktok.com/messages numa JANELA MINIMIZADA própria (plano B: aba inativa; plano C: se a página não responder, traz a
-// janela à frente por instantes e devolve o foco), manda uma conversa por vez para o content script (src/guarda.js), espera a
+// janela à frente por instantes e devolve o foco; conversa que falhou escondida, passou do tempo ou achou a página presa: recarrega
+// e tenta de novo uma vez com a janela à frente), manda uma conversa por vez para o content script (src/guarda.js), espera a
 // resposta, pausa 20–90 s entre conversas, respeita 1 mensagem por conversa por dia e 20 por dia, fecha a janela no fim (ou se
 // passar 3 min sem progresso) e avisa por notificação. Enquanto roda, br.envio segura a recarga automática da pasta.
 (() => {
@@ -118,18 +119,31 @@
     }
     return false;
   }
+  const limiteConversa = () => globalThis.__brasaLimiteConversa || 150000; // os testes encurtam
   async function umaConversa(r, conv, frase) {
     const msg = { cmd: 'conversa', conv, frase, ensaio: r.ensaio };
     let resp = null;
-    const p = mandar(r.aba, msg, 150000);
+    // erro na entrega (página recarregando, script ainda não pronto) vira { __erro } e não se confunde com o limite de tempo
+    const p = Promise.race([ext.tabs.sendMessage(r.aba, Object.assign({ type: 'brasa:guarda-cmd' }, msg)).catch((e) => ({ __erro: String(e && e.message || e).slice(0, 60) })), wait(limiteConversa()).then(() => null)]);
     // enquanto espera: mantém o service worker acordado; a cada 30 s confere se a página ainda responde (ping) e só traz a janela
     // à frente (plano C) se ela NÃO responder — nunca no meio de um processamento normal, uma vez por rodada
     const t0 = Date.now();
     let ultimoPing = t0;
+    let ultimoPulso = t0;
     while (!resp) {
-      const x = await Promise.race([p, wait(5000).then(() => 'tique')]);
-      if (x !== 'tique') { resp = x || { res: 'falhou', motivo: 'semResposta' }; break; }
-      await pulso(r); await ext.runtime.getPlatformInfo();
+      // a cada segundo um "tique" para a página: com a janela minimizada o navegador segura os timers dela (até ~1 min) e uma
+      // mensagem de fora a acorda (medido: ferramentas/medir-timers-escondido.mjs)
+      const x = await Promise.race([p, wait(1000).then(() => 'tique')]);
+      if (x !== 'tique') {
+        if (x && !x.__erro) { resp = x; break; }
+        const seg = Math.round((Date.now() - t0) / 1000);
+        // passou do limite: avisa a página para parar (nunca digita nem envia depois disso) e anota onde ela estava, sem nomes
+        const c = await mandar(r.aba, { cmd: 'cancelar' }, 4000);
+        resp = { res: 'falhou', motivo: 'semResposta', oculta: c ? c.oculta : true, det: `${x ? 'entrega: ' + x.__erro + ' ' : ''}${c ? `${c.passo || '-'} ${Math.round((c.ha || 0) / 1000)}s` : 'sem ping'} de ${seg}s` };
+        break;
+      }
+      ext.tabs.sendMessage(r.aba, { type: 'brasa:guarda-cmd', cmd: 'tique' }).catch(() => {});
+      if (Date.now() - ultimoPulso >= 5000) { ultimoPulso = Date.now(); await pulso(r); await ext.runtime.getPlatformInfo(); }
       if (Date.now() - ultimoPing > 30000) {
         ultimoPing = Date.now();
         const pg = await mandar(r.aba, { cmd: 'ping' }, 4000);
@@ -208,7 +222,8 @@
           let out = r.frente ? await naFrente(r, async () => marcaFrente(await umaConversa(r, id, frase))) : await umaConversa(r, id, frase);
           // falhou com a janela escondida (minimizada): recarrega a página (o editor pode ter ficado quebrado), traz a janela à frente
           // e tenta ESSA conversa de novo, uma vez; depois minimiza e devolve o foco
-          if (!r.frente && out.res === 'falhou' && (out.motivo === 'naoAbriu' || out.motivo === 'naoDigitou') && out.oculta) {
+          // também quando a conversa passou do tempo ou a página seguia presa na anterior: a recarga encerra o que estava preso
+          if (!r.frente && out.res === 'falhou' && (((out.motivo === 'naoAbriu' || out.motivo === 'naoDigitou') && out.oculta) || out.motivo === 'semResposta' || out.motivo === 'ocupado')) {
             DEF.logar('guarda', [apelido, out.res, out.motivo, out.det || ''], false);
             r.frente = true;
             out = await deNovoNaFrente(r, id, frase);
@@ -261,7 +276,7 @@
   ext.alarms.onAlarm.addListener((a) => { if (a.name === 'br-gconf') vigiar(); });
 
   ext.runtime.onMessage.addListener((msg, sender, responder) => {
-    if (!msg || msg.type !== 'brasa:guarda') return;
+    if (!DEF.validaMsg(msg, sender, 'brasa:guarda')) return;
     const c = msg.cmd;
     // "agora" e "ensaio" respondem logo (a rodada segue sozinha); o resto responde no fim
     if (c === 'agora' || c === 'ensaio') {
