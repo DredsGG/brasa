@@ -146,7 +146,7 @@
     if (ch[K.log]) emit('log', ch[K.log].newValue || []);
   };
   ext.storage.onChanged.addListener(onStore);
-  const onMsg = (m) => { if (alive() && m && typeof m.type === 'string' && m.type.startsWith('brasa:')) emit('msg', m); };
+  const onMsg = (m, sender) => { if (alive() && DEF.validaMsg(m, sender, ['brasa:menu', 'brasa:tutorial', 'brasa:news'])) emit('msg', m); };
   ext.runtime.onMessage.addListener(onMsg);
 
   function stop() {

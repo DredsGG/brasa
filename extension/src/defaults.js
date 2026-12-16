@@ -113,7 +113,39 @@
     });
     return filaMarca;
   }
-  const api = { AJ, K, LOG_MAX, logar, linhaLog, hoje, contar, mudarConvs, salvarSequencia, marcar, convOk, ehGrupo };
+  // ───────────────────────── mensagens recebidas (regra de código 14) ─────────────────────────
+  // Quem recebe chama validaMsg(msg, sender, tipo) ANTES de agir: confere o remetente (a própria extensão, no lugar certo) e a forma da
+  // mensagem. Falhou = quem recebe ignora e NÃO responde. Remetentes: 'pagina' (content script numa aba de www.tiktok.com), 'popup'
+  // (popup/popup.html), 'sw' (o service worker) e 'extensao' (outra página da própria extensão, ex.: o guia).
+  const DE = { 'brasa:update': ['pagina', 'popup'], 'brasa:baixar': ['pagina'], 'brasa:guarda': ['pagina', 'popup'], 'brasa:guarda-cmd': ['sw'], 'brasa:menu': ['sw'], 'brasa:tutorial': ['sw'], 'brasa:news': ['sw'] };
+  const texto = (v, max) => typeof v === 'string' && v.length <= max;
+  const FORMA = {
+    'brasa:update': (m) => (m.cmd === 'guide' ? m.data == null || (texto(m.data, 20) && /^#[a-z]+$/.test(m.data)) : ['check', 'check-soft', 'apply', 'diag'].includes(m.cmd) && m.data == null),
+    // até 500 itens passam (teto de segurança); o fundo corta em 40 como sempre (sw.js: slice(0, 40))
+    'brasa:baixar': (m) => m.cmd === 'arquivos' && Array.isArray(m.itens) && m.itens.length <= 500 && m.itens.every((i) => i && typeof i === 'object' && !Array.isArray(i) && typeof i.url === 'string' && (i.nome == null || texto(i.nome, 300))),
+    'brasa:guarda': (m) => ['agora', 'ensaio', 'conferir', 'agendar', 'abrirMensagens', 'pedirFechado'].includes(m.cmd),
+    'brasa:guarda-cmd': (m) => ['ping', 'tique', 'cancelar'].includes(m.cmd) || (m.cmd === 'conversa' && texto(m.conv, 80) && !!m.conv && texto(m.frase, 600) && (m.ensaio == null || typeof m.ensaio === 'boolean')),
+    'brasa:menu': () => true, 'brasa:tutorial': () => true, 'brasa:news': () => true,
+  };
+  function remetente(sender) {
+    const ext = globalThis.chrome;
+    if (!ext || !ext.runtime || !sender || typeof sender !== 'object' || sender.id !== ext.runtime.id) return null;
+    const url = typeof sender.url === 'string' ? sender.url : '', raiz = ext.runtime.getURL('');
+    if (url.startsWith(raiz)) return url === raiz + 'src/sw.js' ? 'sw' : url.startsWith(raiz + 'popup/') ? 'popup' : 'extensao';
+    if (sender.tab && /^https:\/\/www\.tiktok\.com\//.test(url)) return 'pagina';
+    return null;
+  }
+  // tipo: um tipo ('brasa:update') ou uma lista de tipos aceitos por quem recebe
+  function validaMsg(msg, sender, tipo) {
+    try {
+      if (!msg || typeof msg !== 'object' || Array.isArray(msg) || typeof msg.type !== 'string') return false;
+      const aceitos = Array.isArray(tipo) ? tipo : [tipo];
+      if (!aceitos.includes(msg.type) || !DE[msg.type]) return false;
+      const de = remetente(sender);
+      return !!de && DE[msg.type].includes(de) && FORMA[msg.type](msg) === true;
+    } catch (_) { return false; }
+  }
+  const api = { AJ, K, validaMsg, LOG_MAX, logar, linhaLog, hoje, contar, mudarConvs, salvarSequencia, marcar, convOk, ehGrupo };
   globalThis.BRASA_DEF = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })();

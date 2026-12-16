@@ -2,7 +2,7 @@
 // Grupo medido no Chrome do André (só leitura): id só número (19 dígitos), cabeçalho com "N membros", nome de quem mandou.
 // Uso: node e2e-grupos.mjs
 import path from 'path';
-import { abrir, esperarGuia, check, fim, until, wait, estado, clicar, lerStorage, semTutorial, SHOT } from './lib.mjs';
+import { abrir, esperarGuia, check, fim, until, wait, estado, clicar, lerStorage, semTutorial, SHOT, semToast } from './lib.mjs';
 import { rotas } from './mock.mjs';
 import { CONV } from './mock-dm.mjs';
 
@@ -46,6 +46,7 @@ check('marcar os dois grupos pelo menu', !!(await until(async () => { const m = 
 
 // Ensaio: digita só no grupo que mandaria e apaga
 st.ev.length = 0;
+await semToast(ctx, 'e2e-grupos: Ensaio');
 await clicar(p, '.menu [data-fog="ensaio"]');
 check('Ensaio terminou', !!(await until(async () => ((await lerStorage(sw, 'br.log')) || []).find((x) => x.k === 'fogFim' && x.a[0] === 'ensaio'), 90000, 500)));
 const evE = st.ev.filter((x) => x.guarda);
@@ -54,6 +55,7 @@ check('Ensaio: nada enviado; digitou só na "Turma do Fogo" (alguém falou ontem
 // de verdade (no mock): manda no grupo certo, uma vez
 st.ev.length = 0;
 const t0 = Date.now();
+await semToast(ctx, 'e2e-grupos: Mandar agora');
 await clicar(p, '.menu [data-fog="agora"]');
 check('rodada terminou', !!(await until(async () => ((await lerStorage(sw, 'br.log')) || []).find((x) => x.k === 'fogFim' && x.a[0] === 'real' && x.em > t0), 120000, 500)));
 const env = st.ev.filter((x) => x.guarda && x.t === 'enviou');

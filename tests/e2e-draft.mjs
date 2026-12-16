@@ -26,7 +26,7 @@ const FUNCS = `(() => { const SEL = { editor: '[data-e2e="dm-new-input-editor"] 
 const ANTIGO = `(() => { const ed = document.querySelector('[data-e2e="dm-new-input-editor"] [contenteditable="true"]'); ed.focus();
   const s = getSelection(), r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); s.removeAllRanges(); s.addRange(r);
   document.execCommand('insertText', false, '🔥 oi'); })()`;
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, args: ['--mute-audio'] });
 async function pagina() {
   const p = await browser.newPage();
   await p.setContent(PAGINA);

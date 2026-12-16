@@ -33,6 +33,7 @@ export const CONVS = [
   cv(9, 'Gabi', 'lá embaixo', [[1, false, 'g'], [1, true, 'g2']]),
   cv(10, 'Lia', 'envio não sai', [[1, false, 'l'], [1, true, 'oi de sempre']], { naoEnvia: true }),
   cv(11, 'Mia', 'tem rascunho', [[1, false, 'm'], [1, true, 'm2']], { rascunho: 'meu rascunho' }),
+  cv(12, 'Nina', 'demora a abrir', [[1, false, 'n'], [1, true, 'n2']], { lenta: 30000 }), // 1ª vez na aba: a conversa leva 30 s para abrir
 ];
 export const CONV = Object.fromEntries(CONVS.map((c) => [c.apelido, c.id]));
 
@@ -44,7 +45,9 @@ export function pacoteSequencia() {
   return Buffer.from(P.codificar([[1, 0, 100001], [5, 2, P.codificar([[8, 2, P.codificar([[1, 0, 3], [2, 2, sv]])]])]]));
 }
 
-export function dmHtml(q) {
+export function dmHtml(q, enviados = {}) {
+  // mensagens que a Brasa já enviou nesta sessão simulada (só com rotas(ctx, { persistirEnvios: true }))
+  const CONVS_ = CONVS.map((c) => (enviados[c.id] ? Object.assign({}, c, { msgs: c.msgs.concat(enviados[c.id].map((t) => [0, true, t])) }) : c));
   const theme = q.get('theme') || 'dark';
   return `<!doctype html><html lang="pt-BR" data-theme="${theme}"><head><meta charset="utf-8"><title>Mensagens | TikTok (simulado)</title>
 <style>
@@ -68,7 +71,7 @@ html,body{margin:0;background:${theme === 'dark' ? '#000' : '#fff'};color:${them
 </div>
 <script>
 (() => {
-  const CONVS = ${JSON.stringify(CONVS)};
+  const CONVS = ${JSON.stringify(CONVS_)};
   const ev = (o) => fetch('/__mock/ev', { method: 'POST', body: JSON.stringify(Object.assign({ guarda: location.hash.includes('brasa-guarda') }, o)) });
   const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
   const quando = (dAtras, i) => { const d = new Date(); d.setDate(d.getDate() - dAtras); d.setHours(dAtras === 0 ? Math.max(0, new Date().getHours() - 1) : 10, i % 60, 0, 0); return d; };
@@ -109,6 +112,7 @@ html,body{margin:0;background:${theme === 'dark' ? '#000' : '#fff'};color:${them
   function abrir(c, it) {
     lista.querySelectorAll('[aria-selected="true"]').forEach((x) => x.setAttribute('aria-selected', 'false'));
     it.setAttribute('aria-selected', 'true');
+    if (c.lenta && !sessionStorage.getItem('lenta' + c.id)) { sessionStorage.setItem('lenta' + c.id, '1'); setTimeout(() => montar(c), c.lenta); return; }
     if (box.innerHTML) { setTimeout(() => montar(c), 700); return; }
     montar(c);
   }

@@ -6,10 +6,10 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { abrir, esperarGuia, check, fim, until, wait, estado, ponte, EXT, semTutorial, lerStorage } from './lib.mjs';
+import { abrir, apagarNoFim, esperarGuia, check, fim, until, wait, estado, ponte, EXT, semTutorial, lerStorage } from './lib.mjs';
 import { rotas } from './mock.mjs';
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'brasa-copia-'));
+const tmp = apagarNoFim(fs.mkdtempSync(path.join(os.tmpdir(), 'brasa-copia-')));
 fs.cpSync(EXT, tmp, { recursive: true });
 const { ctx, sw } = await abrir({ ext: tmp });
 await esperarGuia(ctx);
